@@ -1,0 +1,9 @@
+[workspace]
+members = ["core"]
+resolver = "2"
+
+# 正式版（release）优化配置：体积更小、不带调试符号
+[profile.release]
+panic = "abort"
+opt-level = "s"
+strip = true

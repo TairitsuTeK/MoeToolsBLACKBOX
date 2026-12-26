@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>MoeMediaPlayer</AssemblyName>
+    <RootNamespace>MoeMediaPlayer</RootNamespace>
+    <Version>1.1.0</Version>
+    <Product>萌站播放器</Product>
+    <Description>萌站播放器 · MoeMediaPlayer（.NET WPF 前端 + Rust 核心 + FFmpeg 解码）</Description>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Rust 核心（media_core.dll）：构建前由 cargo 生成；随程序复制并放在发布目录（不嵌入单文件，DllImport 直接加载） -->
+    <None Include="..\..\src-tauri\target\release\media_core.dll" Link="media_core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\src-tauri\target\release\media_core.dll')" />
+    <!-- FFmpeg 共享版运行库压缩包（约 85MB）：随程序发布，首次启动时解压到本机用户目录，避免再分发 300MB+ 静态 exe -->
+    <None Include="..\..\runtime\ffmpeg-runtime.zip" Link="ffmpeg-runtime.zip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\runtime\ffmpeg-runtime.zip')" />
+    <None Include="..\..\runtime\ffmpeg-LICENSE.txt" Link="ffmpeg\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\runtime\ffmpeg-LICENSE.txt')" />
+  </ItemGroup>
+
+</Project>

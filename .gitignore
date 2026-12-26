@@ -1,0 +1,24 @@
+# build outputs
+bin/
+obj/
+target/
+release/
+release-*/
+
+# large runtime archive (MoeMediaPlayer)
+runtime/ffmpeg-runtime.zip
+publish.summary.txt
+
+# IDE / editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.log
+.env
+.env.local
+
+# OS
+Thumbs.db
+.DS_Store

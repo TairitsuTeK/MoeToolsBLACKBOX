@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>MoeSiteStudio</AssemblyName>
+    <RootNamespace>MoeSiteStudio</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>萌站工坊</Product>
+    <Description>萌站工坊 · 个人网站制造器（.NET WPF 前端 + Rust 核心）</Description>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
+    <PackageReference Include="AvalonEdit" Version="6.3.0.90" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != 'win-x86'">
+    <!-- Rust 核心（x64 moesite_core.dll）：构建前由 cargo 生成；直接内嵌进 exe（资源），运行时自动释放加载 -->
+    <EmbeddedResource Include="..\..\src-tauri\target\release\moesite_core.dll" LogicalName="MoeSiteStudio.moesite_core.dll" Condition="Exists('..\..\src-tauri\target\release\moesite_core.dll')" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x86'">
+    <!-- Rust 核心（x32 moesite_core.dll）：i686-pc-windows-gnu 目标构建；同样内嵌进 exe -->
+    <EmbeddedResource Include="..\..\src-tauri\target\i686-pc-windows-gnu\release\moesite_core.dll" LogicalName="MoeSiteStudio.moesite_core.dll" Condition="Exists('..\..\src-tauri\target\i686-pc-windows-gnu\release\moesite_core.dll')" />
+  </ItemGroup>
+
+</Project>

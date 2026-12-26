@@ -1,0 +1,21 @@
+# build outputs
+bin/
+obj/
+target/
+release/
+release-*/
+
+# large binary runtime archive (distribute separately, e.g. GitHub Releases)
+runtime/ffmpeg-runtime.zip
+
+# generated publish summary
+publish.summary.txt
+
+# IDE
+.vs/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+.DS_Store

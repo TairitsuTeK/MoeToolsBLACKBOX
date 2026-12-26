@@ -1,0 +1,210 @@
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace MoeSiteStudio;
+
+public partial class EditorView
+{
+    private static List<(string id, string label, JsonObject theme, string decorations)> _presetCache;
+
+    private static List<(string id, string label, JsonObject theme, string decorations)> Presets()
+    {
+        if (_presetCache != null) return _presetCache;
+        var list = new List<(string, string, JsonObject, string)>();
+        try
+        {
+            if (Core.Call("templates.list", null) is JsonArray arr)
+            {
+                foreach (var tn in arr)
+                {
+                    if (tn is not JsonObject t) continue;
+                    var id = J.S(t, "id");
+                    if (id == "blank") continue;
+                    var theme = (J.Obj(t, "theme") ?? new JsonObject()).DeepClone() as JsonObject ?? new JsonObject();
+                    list.Add((id, J.S(t, "emoji") + " " + J.S(t, "name"), theme, J.S(t, "decorations", "petals")));
+                }
+            }
+        }
+        catch { }
+        _presetCache = list;
+        return list;
+    }
+
+    private static StackPanel SectionHead(string text)
+    {
+        var tb = Ui.Text(text, 12.5, Ui.BrPrimaryStrong, bold: true);
+        tb.Margin = new Thickness(0, 4, 0, 8);
+        var sp = new StackPanel();
+        sp.Children.Add(tb);
+        return sp;
+    }
+
+    private static Border Divider() => new Border { Height = 1, Background = Ui.BrBorder, Margin = new Thickness(0, 6, 0, 10) };
+
+    private void RefreshSitePanel()
+    {
+        if (_siteHost == null) return;
+        _siteHost.Children.Clear();
+        if (_noProject)
+        {
+            _siteHost.Children.Add(BuildNoProjectHint("⚙ 尚未打开项目"));
+            return;
+        }
+        var settings = _settings;
+        var theme = ThemeObj();
+
+        _siteHost.Children.Add(Ui.Field("站点标题", Ui.Input(J.S(settings, "siteTitle"), t => PatchSetting("siteTitle", t)), "显示在浏览器标签页和顶部导航"));
+        _siteHost.Children.Add(Ui.Field("站点描述（可选）", Ui.Input(J.S(settings, "siteDescription"), t => PatchSetting("siteDescription", t))));
+        _siteHost.Children.Add(Ui.Field("页脚文字", Ui.Input(J.S(settings, "footerText"), t => PatchSetting("footerText", t)), "支持 {year} 和 {siteTitle} 占位符"));
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("页头页脚"));
+        var showHeader = Ui.Check("显示顶部导航（站点栏）", J.B(settings, "showHeader", true), b => PatchSetting("showHeader", b));
+        showHeader.Margin = new Thickness(0, 0, 0, 6);
+        _siteHost.Children.Add(showHeader);
+        var showFooter = Ui.Check("显示页脚", J.B(settings, "showFooter", true), b => PatchSetting("showFooter", b));
+        showFooter.Margin = new Thickness(0, 0, 0, 4);
+        _siteHost.Children.Add(showFooter);
+        var hfHint = Ui.Text("空白模板默认关闭这两项：之后添加组件也不会突然冒出导航和页脚；想要的话在这里打开即可。", 10.5, Ui.BrFaint, wrap: true);
+        hfHint.Margin = new Thickness(0, 0, 0, 8);
+        _siteHost.Children.Add(hfHint);
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("主题预设"));
+        var presetWrap = new WrapPanel();
+        foreach (var (id, label, _, _) in Presets())
+        {
+            var presetId = id;
+            var selected = J.S(theme, "preset") == presetId;
+            var btn = Ui.Btn(label, false, () => ApplyPreset(presetId), small: true);
+            btn.Margin = new Thickness(0, 0, 6, 6);
+            if (selected)
+            {
+                btn.Background = Ui.BrPrimarySoft;
+                btn.BorderBrush = Ui.BrPrimary;
+                btn.Foreground = Ui.BrPrimaryStrong;
+            }
+            presetWrap.Children.Add(btn);
+        }
+        _siteHost.Children.Add(presetWrap);
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("组件预设主题"));
+        _siteHost.Children.Add(SiteComponentThemeField());
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("自定义配色"));
+        _siteHost.Children.Add(Ui.Field("主色", ColorField(J.S(theme, "primary"), false, "#4fb8dc", hex => PatchTheme("primary", hex))));
+        _siteHost.Children.Add(Ui.Field("强调色", ColorField(J.S(theme, "accent"), false, "#6f8cff", hex => PatchTheme("accent", hex))));
+        _siteHost.Children.Add(Ui.Field("页面背景", ColorField(J.S(theme, "background"), false, "#f2fbfe", hex => PatchTheme("background", hex))));
+        _siteHost.Children.Add(Ui.Field("卡片表面", ColorField(J.S(theme, "surface"), false, "#ffffff", hex => PatchTheme("surface", hex))));
+        _siteHost.Children.Add(Ui.Field("正文文字", ColorField(J.S(theme, "text"), false, "#1f4252", hex => PatchTheme("text", hex))));
+        _siteHost.Children.Add(Ui.Field("次要文字", ColorField(J.S(theme, "muted"), false, "#6c93a4", hex => PatchTheme("muted", hex))));
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("字体与动效"));
+        _siteHost.Children.Add(Ui.Field("字体风格", Ui.Combo(J.S(theme, "font", "rounded"),
+            new[] { ("rounded", "圆润可爱（默认）"), ("modern", "现代简洁"), ("serif", "优雅衬线"), ("hand", "手写风格") },
+            v => PatchTheme("font", v, false))));
+        _siteHost.Children.Add(Ui.Field("装饰动效", Ui.Combo(J.S(settings, "decorations", "petals"),
+            new[] { ("petals", "🌸 花瓣飘落"), ("stars", "✨ 星光闪烁"), ("none", "⬜ 无动效（纯静态，最干净）") },
+            v => PatchSetting("decorations", v)), "选「无动效」时不渲染光斑、花瓣与入场动画，背景保持纯色"));
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("运行时外观与交互（前端）"));
+        var runtime = settings["runtime"] as JsonObject ?? new JsonObject();
+        var rtHint = Ui.Text("参考音乐社网站的前端实现：把个性化外观抽屉、深浅色切换、站内搜索与动态背景作为通用运行时能力加入页面（仅开启后才会输出对应 DOM / CSS / JS，配置保存在访客浏览器 localStorage）。", 10.5, Ui.BrFaint, wrap: true);
+        rtHint.Margin = new Thickness(0, 0, 0, 8);
+        _siteHost.Children.Add(rtHint);
+        _siteHost.Children.Add(SiteCheck("个性化外观设置抽屉（配色 / 圆角 / 字号 / 背景 / 动效）", "runtime", "appearancePanel", J.B(runtime, "appearancePanel", false)));
+        _siteHost.Children.Add(SiteCheck("右下角深浅色切换按钮", "runtime", "darkToggle", J.B(runtime, "darkToggle", false)));
+        _siteHost.Children.Add(SiteCheck("站内搜索面板（Ctrl / ⌘ + K）", "runtime", "siteSearch", J.B(runtime, "siteSearch", false)));
+        _siteHost.Children.Add(SiteCheck("点击涟漪效果", "runtime", "clickRipple", J.B(runtime, "clickRipple", false)));
+        _siteHost.Children.Add(SiteCheck("页面入场遮罩动画", "runtime", "pageIntro", J.B(runtime, "pageIntro", false)));
+        _siteHost.Children.Add(Ui.Field("动态背景效果", Ui.Combo(J.S(runtime, "ambientEffect", "none"),
+            new[] { ("none", "无"), ("stars", "星幕（闪烁星点）"), ("dome", "穹顶网格光效（Canvas 绘制）") },
+            v => PatchSubSetting("runtime", "ambientEffect", v))));
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("动态后端 · FastAPI 数据与文件"));
+        var backend = settings["backend"] as JsonObject ?? new JsonObject();
+        var beHint = Ui.Text("开启后导出的 FastAPI 后端（backend/main.py）将自带：SQLite 文档数据库 /api/db/{集合}（GET / POST / PUT / DELETE）、文件上传 /api/upload 与 /api/files（写入 backend/data/uploads/）、服务端上下文 /api/context（data/context.json）；前端可用 window.MoeBackend 调用，模板可用 {{ backend_context.xxx }}、{{ site.title }}、{{ frontend_config|tojson }} 接收后端输出。", 10.5, Ui.BrFaint, wrap: true);
+        beHint.Margin = new Thickness(0, 0, 0, 8);
+        _siteHost.Children.Add(beHint);
+        _siteHost.Children.Add(SiteCheck("启用动态后端（数据库读写 / 文件写入 / 服务端上下文 / 自定义接口）", "backend", "enabled", J.B(backend, "enabled", false)));
+        _siteHost.Children.Add(SiteCheck("启用 Jinja2 动态模板（页面 HTML 不再转义 {{ }} / {% %}，可由后端渲染输出）", "backend", "jinjaTemplates", J.B(backend, "jinjaTemplates", false)));
+        _siteHost.Children.Add(Ui.Field("上传文件大小上限", Ui.SliderRow(1, 200, J.I(backend, "maxUploadMb", 20), " MB", v => PatchSubSetting("backend", "maxUploadMb", v))));
+        _siteHost.Children.Add(Ui.Field("服务端上下文初始 JSON（写入 backend/data/context.json，可用 {{ backend_context.键名 }} 读取）",
+            CodeField(J.S(backend, "contextJson"), CodeEditor.CodeLang.Plain, t => PatchSubSetting("backend", "contextJson", t), 110),
+            "示例：{ \"announcement\": \"今日更新\", \"items\": [\"A\", \"B\"] }。留空表示空对象。"));
+        _siteHost.Children.Add(Ui.Field("自定义后端 Python（追加到 backend/main.py 末尾执行）",
+            CodeField(J.S(backend, "customPython"), CodeEditor.CodeLang.Plain, t => PatchSubSetting("backend", "customPython", t), 190),
+            "可直接使用 app / get_db() / db_add() / db_list() / save_backend_context() / JSONResponse / UploadFile 等：例如 @app.get(\"/api/hello\") 返回后端数据，或连接 SQLite 写入自定义表。"));
+        _siteHost.Children.Add(Ui.Field("前端调用示例（可写入站点自定义 JS 或自定义 HTML 区块）",
+            Ui.Text("MoeBackend.context().then(d => console.log(d.context));\nMoeBackend.add('notes', { text: '你好' });\nMoeBackend.list('notes').then(d => console.log(d.data));\nMoeBackend.upload(fileInput.files[0]).then(d => console.log(d.data.url));", 10.5, Ui.BrMuted, wrap: true)));
+
+        _siteHost.Children.Add(Divider());
+        _siteHost.Children.Add(SectionHead("高级 · 极致自由度"));
+        _siteHost.Children.Add(Ui.Field("自定义 CSS（追加到每个页面）", CodeField(J.S(settings, "customCss"), CodeEditor.CodeLang.Css, t => PatchSetting("customCss", t), 150),
+            "直接写 CSS：可以覆盖任何样式，做老式 / 像素风 / 现代玻璃拟态 / 动画等。支持语法高亮与补全（Ctrl+空格）、Ctrl+F 查找。"));
+        _siteHost.Children.Add(Ui.Field("自定义 JS（追加到每个页面末尾）", CodeField(J.S(settings, "customJs"), CodeEditor.CodeLang.Js, t => PatchSetting("customJs", t), 150),
+            "直接写 JavaScript：点击特效、打字机、时钟、雪花、彩蛋都可以。留空则不输出。支持代码补全。"));
+        var freeHint = Ui.Text("每个区块还支持「外观」（按区块类型适配的背景 / 圆角 / 内边距 / 边框 / 阴影）与「CSS代码」（直接编辑当前区块 CSS / customClass），配合这里的 CSS / JS 与「自定义HTML」区块可实现各种效果。", 10.5, Ui.BrFaint, wrap: true);
+        freeHint.Margin = new Thickness(0, 2, 0, 6);
+        _siteHost.Children.Add(freeHint);
+    }
+
+    private CheckBox SiteCheck(string label, string group, string key, bool value)
+    {
+        var cb = Ui.Check(label, value, b => PatchSubSetting(group, key, b));
+        cb.Margin = new Thickness(0, 0, 0, 6);
+        return cb;
+    }
+
+    private void PatchSubSetting(string group, string key, object value)
+    {
+        if (_settings == null) return;
+        if (_settings[group] is not JsonObject obj)
+        {
+            obj = new JsonObject();
+            _settings[group] = obj;
+        }
+        SetProp(obj, key, value);
+        MarkDirty();
+        _previewTimer.Stop();
+        _previewTimer.Start();
+    }
+
+    private void PatchTheme(string key, string value, bool markCustom = true)
+    {
+        var theme = ThemeObj();
+        theme[key] = value;
+        if (markCustom) theme["preset"] = "custom";
+        MarkDirty();
+        _previewTimer.Stop();
+        _previewTimer.Start();
+    }
+
+    private void ApplyPreset(string id)
+    {
+        foreach (var (pid, _, theme, deco) in Presets())
+        {
+            if (pid != id) continue;
+            var target = ThemeObj();
+            foreach (var kv in theme.ToList())
+            {
+                if (kv.Key == "preset" || kv.Key == "mode" || kv.Key == "primary" || kv.Key == "accent" || kv.Key == "background" || kv.Key == "surface" || kv.Key == "text" || kv.Key == "muted" || kv.Key == "font")
+                    target[kv.Key] = kv.Value?.DeepClone();
+            }
+            target["preset"] = id;
+            _settings["decorations"] = deco;
+            MarkDirty();
+            RefreshSitePanel();
+            _previewTimer.Stop();
+            _previewTimer.Start();
+            _win.Toast($"已应用主题「{id}」的配色与动效");
+            return;
+        }
+    }
+}

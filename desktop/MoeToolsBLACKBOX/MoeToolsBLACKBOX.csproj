@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>MoeToolsBLACKBOX</AssemblyName>
+    <RootNamespace>MoeToolsBLACKBOX</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>萌站工具箱</Product>
+    <Description>萌站工具箱 · MoeTools BLACKBOX：Moe 系列工具集合（MoeSiteStudio / MoeMediaPlayer 启动器）</Description>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\moe-site-studio.ico" />
+    <Resource Include="Assets\moe-media-player.ico" />
+  </ItemGroup>
+
+</Project>

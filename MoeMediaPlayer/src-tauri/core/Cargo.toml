@@ -1,0 +1,12 @@
+[package]
+name = "media-core"
+version = "0.1.0"
+description = "萌站播放器核心：媒体探测、目录扫描与 FFmpeg 编排（Rust cdylib）"
+edition = "2021"
+
+[lib]
+name = "media_core"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+serde_json = "1"
